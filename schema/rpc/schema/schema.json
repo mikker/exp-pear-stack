@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "name": "ready",
+      "namespace": "app",
+      "compact": false,
+      "flagsPosition": -1,
+      "fields": []
+    },
+    {
+      "name": "hello-request",
+      "namespace": "app",
+      "compact": false,
+      "flagsPosition": 0,
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "version": 1
+        }
+      ]
+    },
+    {
+      "name": "hello-response",
+      "namespace": "app",
+      "compact": false,
+      "flagsPosition": 0,
+      "fields": [
+        {
+          "name": "greeting",
+          "type": "string",
+          "version": 1
+        }
+      ]
+    }
+  ]
+}
