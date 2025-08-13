@@ -10,62 +10,74 @@ const VERSION = 1
 // eslint-disable-next-line no-unused-vars
 let version = VERSION
 
-// @app/ready
+// @jam/room
 const encoding0 = {
   preencode (state, m) {
-
+    c.fixed32.preencode(state, m.key)
   },
   encode (state, m) {
-
+    c.fixed32.encode(state, m.key)
   },
   decode (state) {
+    const r0 = c.fixed32.decode(state)
+
     return {
+      key: r0
     }
   }
 }
 
-// @app/hello-request
+// @rpc/initialize-req
 const encoding1 = {
   preencode (state, m) {
-    state.end++ // max flag is 1 so always one byte
 
-    if (m.name) c.string.preencode(state, m.name)
   },
   encode (state, m) {
-    const flags = m.name ? 1 : 0
 
-    c.uint.encode(state, flags)
-
-    if (m.name) c.string.encode(state, m.name)
   },
   decode (state) {
-    const flags = c.uint.decode(state)
-
     return {
-      name: (flags & 1) !== 0 ? c.string.decode(state) : null
     }
   }
 }
 
-// @app/hello-response
+// @rpc/initialize-resp.rooms
+const encoding2_0 = c.array(c.frame(encoding0))
+
+// @rpc/initialize-resp
 const encoding2 = {
   preencode (state, m) {
     state.end++ // max flag is 1 so always one byte
 
-    if (m.greeting) c.string.preencode(state, m.greeting)
+    if (m.rooms) encoding2_0.preencode(state, m.rooms)
   },
   encode (state, m) {
-    const flags = m.greeting ? 1 : 0
+    const flags = m.rooms ? 1 : 0
 
     c.uint.encode(state, flags)
 
-    if (m.greeting) c.string.encode(state, m.greeting)
+    if (m.rooms) encoding2_0.encode(state, m.rooms)
   },
   decode (state) {
     const flags = c.uint.decode(state)
 
     return {
-      greeting: (flags & 1) !== 0 ? c.string.decode(state) : null
+      rooms: (flags & 1) !== 0 ? encoding2_0.decode(state) : null
+    }
+  }
+}
+
+// @jam/room/hyperdb#0
+const encoding3 = {
+  preencode (state, m) {
+
+  },
+  encode (state, m) {
+
+  },
+  decode (state) {
+    return {
+      key: null
     }
   }
 }
@@ -92,9 +104,10 @@ function getEnum (name) {
 
 function getEncoding (name) {
   switch (name) {
-    case '@app/ready': return encoding0
-    case '@app/hello-request': return encoding1
-    case '@app/hello-response': return encoding2
+    case '@jam/room': return encoding0
+    case '@rpc/initialize-req': return encoding1
+    case '@rpc/initialize-resp': return encoding2
+    case '@jam/room/hyperdb#0': return encoding3
     default: throw new Error('Encoder not found ' + name)
   }
 }

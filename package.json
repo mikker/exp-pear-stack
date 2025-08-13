@@ -37,8 +37,12 @@
   },
   "dependencies": {
     "@tailwindcss/cli": "^4.1.11",
+    "@tanstack/react-store": "^0.7.3",
     "corestore": "^7.4.5",
     "framed-stream": "^1.0.1",
-    "hrpc": "^4.0.1"
+    "hrpc": "^4.0.1",
+    "hypercore-crypto": "^3.6.1",
+    "hyperdb": "^4.16.0",
+    "hyperdispatch": "^1.4.0"
   }
 }

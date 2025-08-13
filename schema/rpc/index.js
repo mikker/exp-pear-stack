@@ -5,10 +5,8 @@ import { c, RPC, RPCStream, RPCRequestStream } from 'hrpc/runtime'
 import { getEncoding } from './messages.js'
 
 const methods = new Map([
-  ['@app/ready', 0],
-  [0, '@app/ready'],
-  ['@app/hello', 1],
-  [1, '@app/hello']
+  ['@rpc/initialize', 0],
+  [0, '@rpc/initialize']
 ])
 
 class HRPC {
@@ -16,11 +14,10 @@ class HRPC {
     this._stream = stream
     this._handlers = []
     this._requestEncodings = new Map([
-      ['@app/ready', getEncoding('@app/ready')],
-      ['@app/hello', getEncoding('@app/hello-request')]
+      ['@rpc/initialize', getEncoding('@rpc/initialize-req')]
     ])
     this._responseEncodings = new Map([
-      ['@app/hello', getEncoding('@app/hello-response')]
+      ['@rpc/initialize', getEncoding('@rpc/initialize-resp')]
     ])
     this._rpc = new RPC(stream, async (req) => {
       const command = methods.get(req.command)
@@ -84,20 +81,12 @@ class HRPC {
     }
   }
 
-  ready (args) {
-    return this._callSync('@app/ready', args)
+  async initialize (args) {
+    return this._call('@rpc/initialize', args)
   }
 
-  async hello (args) {
-    return this._call('@app/hello', args)
-  }
-
-  onReady (responseFn) {
-    this._handlers['@app/ready'] = responseFn
-  }
-
-  onHello (responseFn) {
-    this._handlers['@app/hello'] = responseFn
+  onInitialize (responseFn) {
+    this._handlers['@rpc/initialize'] = responseFn
   }
 
   _requestIsStream (command) {
@@ -112,7 +101,6 @@ class HRPC {
 
   _requestIsSend (command) {
     return [
-      '@app/ready'
     ].includes(command)
   }
 }

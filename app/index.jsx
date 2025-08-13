@@ -1,19 +1,13 @@
 import FramedStream from 'framed-stream'
 import { createRoot } from 'react-dom/client'
 import App from './App.js'
-import HRPC from '../schema/rpc/hrpc'
-
-Pear.updates(() => Pear.reload())
+import HRPC from '../schema/rpc'
+import { store } from './store'
 
 const link = `${Pear.config.applink}/worker/index.js`
 const worker = Pear.worker.run(link)
 const pipe = new FramedStream(worker)
-const rpc = new HRPC(pipe)
-
-Pear.teardown(async () => {
-  worker.close()
-  rpc.close()
-})
+export const rpc = new HRPC(pipe)
 
 worker.on('error', (err) => {
   console.log('[client] Worker error: ', err)
@@ -23,17 +17,25 @@ const container = document.getElementById('root')
 const root = createRoot(container)
 root.render(<App />)
 
-console.log('Running')
+const resp = await rpc.initialize()
 
-window.ping = async () => {
-  const greeting = await rpc.hello({ name: 'Jam' })
-  return greeting
+console.log(resp)
+
+// store.setState((state) => ({
+//   ...state,
+//   currentRoom
+// }))
+
+async function teardown() {
+  console.log('[client] Teardown')
+  await worker.destroy()
 }
 
-rpc.onReady((msg) => {
-  console.log(msg)
+Pear.teardown(async () => {
+  await teardown()
 })
 
-rpc.onHello((msg) => {
-  console.log(msg)
+Pear.updates(async () => {
+  await teardown()
+  Pear.reload()
 })

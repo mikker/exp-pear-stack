@@ -1,20 +1,14 @@
-import { useState } from 'react'
+import { useStore } from './store'
 import TitleBar from './ui/TitleBar'
-import Button from './ui/Button'
 
 function App() {
-  const [greeting, setGreeting] = useState('')
-  async function ping() {
-    const { greeting } = await window.ping()
-    setGreeting(greeting)
-  }
+  const { currentRoom } = useStore()
 
   return (
     <main className='min-h-screen flex flex-col'>
       <TitleBar />
       <div className='flex-1 p-12'>
-        <Button onClick={ping}>Hi I'm Jam</Button>
-        <h1>{greeting}</h1>
+        <h1>{currentRoom || 'No room'}</h1>
       </div>
     </main>
   )

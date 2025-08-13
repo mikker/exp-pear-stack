@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "schema": [
+    {
+      "id": 0,
+      "name": "@rpc/initialize",
+      "request": {
+        "name": "@rpc/initialize-req"
+      },
+      "response": {
+        "name": "@rpc/initialize-resp"
+      },
+      "version": 1
+    }
+  ]
+}
