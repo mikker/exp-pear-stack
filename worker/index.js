@@ -3,6 +3,7 @@ import FramedStream from 'framed-stream'
 import def from '../schema/db'
 import HRPC from '../schema/rpc'
 import Corestore from 'corestore'
+import { nanoid } from '../app/utils'
 
 function log(...rest) {
   console.log(`[worker]`, ...rest)
@@ -34,6 +35,16 @@ rpc.onInitialize(async () => {
   const rooms = await db.find('@jam/rooms').toArray()
 
   return { rooms }
+})
+
+rpc.onCreateRoom(async ({ name }) => {
+  const id = 'room_' + nanoid()
+  const attrs = { id, name }
+  log(attrs)
+  await db.insert('@jam/rooms', attrs)
+  await db.flush()
+  const room = await db.get('@jam/rooms', { id })
+  return { room }
 })
 
 log('Running')

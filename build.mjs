@@ -33,12 +33,42 @@ shared.register({
   compact: false,
   fields: [
     {
-      name: 'key',
-      type: 'fixed32',
+      name: 'id',
+      type: 'string',
+      required: true
+    },
+    {
+      name: 'name',
+      type: 'string',
       required: true
     }
   ]
 })
+
+shared.register({
+  name: 'message',
+  compact: false,
+  fields: [
+    {
+      name: 'body',
+      type: 'string',
+      required: true
+    }
+  ]
+})
+
+// const dispatchNs = schema.namespace('dispatch')
+//
+// dispatchNs.register({
+//   name: 'create-room',
+//   fields: [
+//     {
+//       name: 'name',
+//       type: 'string',
+//       required: true
+//     }
+//   ]
+// })
 
 /* --- Schema: RPC -------------------------------------------------- */
 
@@ -60,6 +90,26 @@ rpcNs.register({
   ]
 })
 
+rpcNs.register({
+  name: 'create-room-req',
+  fields: [
+    {
+      name: 'name',
+      type: 'string'
+    }
+  ]
+})
+
+rpcNs.register({
+  name: 'create-room-resp',
+  fields: [
+    {
+      name: 'room',
+      type: '@jam/room'
+    }
+  ]
+})
+
 Hyperschema.toDisk(schema)
 banner('Schema')
 
@@ -72,7 +122,7 @@ const db = hyperdb.namespace('jam')
 db.collections.register({
   name: 'rooms',
   schema: '@jam/room',
-  key: ['key']
+  key: ['id']
 })
 
 HyperdbBuilder.toDisk(hyperdb)
@@ -84,8 +134,8 @@ const hyperdispatch = Hyperdispatch.from(SCHEMA_DIR, DISPATCH_DIR)
 const dispatch = hyperdispatch.namespace('jam')
 
 // dispatch.register({
-//   name: 'set-current-room',
-//   requestType: '@jam/set-current-room'
+//   name: 'create-room',
+//   requestType: '@dispatch/create-room'
 // })
 
 Hyperdispatch.toDisk(hyperdispatch)
@@ -101,6 +151,12 @@ rpc.register({
   name: 'initialize',
   request: { name: '@rpc/initialize-req' },
   response: { name: '@rpc/initialize-resp' }
+})
+
+rpc.register({
+  name: 'create-room',
+  request: { name: '@rpc/create-room-req' },
+  response: { name: '@rpc/create-room-resp' }
 })
 
 HRPCBuilder.toDisk(hrpc)

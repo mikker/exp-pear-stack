@@ -7,6 +7,7 @@
   --color-muted-content: var(--color-zinc-500);
   --color-border: var(--color-zinc-300);
   --color-primary: var(--color-blue-500);
+  --color-primary-foreground: var(--color-white);
 
   --font-system:
     system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
@@ -31,4 +32,3 @@
     @apply bg-background text-foreground font-system;
   }
 }
-
