@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import App from './App.js'
-import { teardown, rpc } from './worker'
+import { teardown } from './spawn-worker'
 
 const container = document.getElementById('root')
 const root = createRoot(container)
