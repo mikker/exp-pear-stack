@@ -1,2 +1,2 @@
-dist/
-schema/
+/dist
+/spec

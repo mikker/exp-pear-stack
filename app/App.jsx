@@ -35,21 +35,21 @@ function Sidebar({ className, ...props }) {
 
   return (
     <div
-      className={cn('grid grid-cols-1 place-items-stretch divide-y', className)}
+      className={cn('grid grid-cols-1 divide-y items-start', className)}
       {...props}
     >
       {rooms.map((room) => (
         <button
-          key={room.id}
+          key={room.key}
           onClick={() => goToRoom(room)}
           className={cn(
-            'flex px-4 py-2 font-semibold',
-            currentRoom === room.id
+            'px-4 py-2 font-semibold truncate',
+            currentRoom === room.key
               ? 'bg-primary text-primary-foreground'
               : 'hover:bg-muted '
           )}
         >
-          {room.name}
+          {room.key}
         </button>
       ))}
     </div>

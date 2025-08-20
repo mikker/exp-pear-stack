@@ -1,5 +1,5 @@
 import FramedStream from 'framed-stream'
-import HRPC from '../schema/rpc'
+import HRPC from '../spec/rpc'
 
 const link = `${Pear.config.applink}/worker/index.js`
 const worker = Pear.worker.run(link)
@@ -12,7 +12,7 @@ worker.on('error', (err) => {
 })
 
 worker.on('*', (e) => {
-  console.log(e)
+  console.log('[worker]', e)
 })
 
 export async function teardown() {
@@ -23,7 +23,3 @@ export async function teardown() {
 Pear.teardown(async () => {
   await teardown()
 })
-
-// await rpc.initialize()
-
-// console.log(resp)

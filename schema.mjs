@@ -1,20 +1,13 @@
-import path from 'path'
-import { fileURLToPath } from 'url'
-import { dirname } from 'path'
-
 import Hyperschema from 'hyperschema'
 import HRPCBuilder from 'hrpc'
 import HyperdbBuilder from 'hyperdb/builder'
 import Hyperdispatch from 'hyperdispatch'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = dirname(__filename)
-
-const SCHEMA_DIR = path.join(__dirname, 'schema')
-
-const DB_DIR = path.join(SCHEMA_DIR, 'db')
-const DISPATCH_DIR = path.join(SCHEMA_DIR, 'dispatch')
-const RPC_DIR = path.join(SCHEMA_DIR, 'rpc')
+const SCHEMA_DIR = './spec/schema'
+const LOCAL_DIR = './spec/local'
+const DB_DIR = './spec/db'
+const DISPATCH_DIR = './spec/dispatch'
+const RPC_DIR = './spec/rpc'
 
 function banner(msg) {
   console.log(`✅ ${msg}`)
@@ -23,35 +16,30 @@ function banner(msg) {
 /* --- SHARED -------------------------------------------------- */
 
 const schema = Hyperschema.from(SCHEMA_DIR)
+const localNs = schema.namespace('local')
 
-const shared = schema.namespace('jam')
-
-/* --- SHARED: RESOURCES --- */
-
-shared.register({
+localNs.register({
   name: 'room',
   compact: false,
   fields: [
     {
-      name: 'id',
+      name: 'key',
       type: 'string',
       required: true
     },
     {
-      name: 'name',
+      name: 'encryptionKey',
       type: 'string',
       required: true
-    }
-  ]
-})
-
-shared.register({
-  name: 'message',
-  compact: false,
-  fields: [
+    },
     {
-      name: 'body',
-      type: 'string',
+      name: 'createdAt',
+      type: 'int',
+      required: false
+    },
+    {
+      name: 'isCreator',
+      type: 'bool',
       required: true
     }
   ]
@@ -84,20 +72,19 @@ rpcNs.register({
   fields: [
     {
       name: 'rooms',
-      type: '@jam/room',
+      type: '@local/room',
       array: true
+    },
+    {
+      name: 'currentRoom',
+      type: '@local/room'
     }
   ]
 })
 
 rpcNs.register({
   name: 'create-room-req',
-  fields: [
-    {
-      name: 'name',
-      type: 'string'
-    }
-  ]
+  fields: []
 })
 
 rpcNs.register({
@@ -105,7 +92,7 @@ rpcNs.register({
   fields: [
     {
       name: 'room',
-      type: '@jam/room'
+      type: '@local/room'
     }
   ]
 })
@@ -113,17 +100,32 @@ rpcNs.register({
 Hyperschema.toDisk(schema)
 banner('Schema')
 
-/* --- DB -------------------------------------------------- */
+/* --- LOCAL -------------------------------------------------- */
+
+const localdb = HyperdbBuilder.from(SCHEMA_DIR, LOCAL_DIR)
+const local = localdb.namespace('local')
+
+local.collections.register({
+  name: 'rooms',
+  schema: '@local/room'
+})
+
+HyperdbBuilder.toDisk(localdb)
+banner('LOCAL')
 
 const hyperdb = HyperdbBuilder.from(SCHEMA_DIR, DB_DIR)
-
 const db = hyperdb.namespace('jam')
 
-db.collections.register({
-  name: 'rooms',
-  schema: '@jam/room',
-  key: ['id']
-})
+// db.collections.register({
+//   name: 'config',
+//   schema: '@jam/config'
+// })
+//
+// db.collections.register({
+//   name: 'rooms',
+//   schema: '@jam/room',
+//   key: ['key']
+// })
 
 HyperdbBuilder.toDisk(hyperdb)
 banner('DB')
@@ -133,10 +135,10 @@ banner('DB')
 const hyperdispatch = Hyperdispatch.from(SCHEMA_DIR, DISPATCH_DIR)
 const dispatch = hyperdispatch.namespace('jam')
 
-// dispatch.register({
-//   name: 'create-room',
-//   requestType: '@dispatch/create-room'
-// })
+// // dispatch.register({
+// //   name: 'create-room',
+// //   requestType: '@dispatch/create-room'
+// // })
 
 Hyperdispatch.toDisk(hyperdispatch)
 banner('Dispatch')

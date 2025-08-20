@@ -18,7 +18,8 @@
     "dev:tailwind": "tailwindcss -i ./app/styles.css -o ./dist/styles.css --watch",
     "dev:pear": "pear run -d .",
     "build": "swc app --out-dir dist --strip-leading-paths && tailwindcss -i ./app/styles.css -o ./dist/styles.css",
-    "test": "brittle test/*.test.js"
+    "test": "brittle test/*.test.js",
+    "schema": "rm -rf ./spec && node schema.mjs"
   },
   "devDependencies": {
     "@swc/cli": "^0.7.8",
@@ -38,11 +39,14 @@
   "dependencies": {
     "@tailwindcss/cli": "^4.1.11",
     "@tanstack/react-store": "^0.7.3",
+    "autobase": "^7.18.0",
+    "blind-pairing": "^2.3.1",
     "corestore": "^7.4.5",
     "framed-stream": "^1.0.1",
     "hrpc": "^4.0.1",
     "hypercore-crypto": "^3.6.1",
     "hyperdb": "^4.16.0",
-    "hyperdispatch": "^1.4.0"
+    "hyperdispatch": "^1.4.0",
+    "hyperswarm": "^4.13.1"
   }
 }

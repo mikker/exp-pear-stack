@@ -1,16 +1,19 @@
 import Hyperdb from 'hyperdb'
+import b4a from 'b4a'
+import crypto from 'hypercore-crypto'
 import FramedStream from 'framed-stream'
-import def from '../schema/db'
-import HRPC from '../schema/rpc'
 import Corestore from 'corestore'
-import { nanoid } from '../app/utils'
+import LocalDbDef from '../spec/local'
+import HRPC from '../spec/rpc'
+import Room from './Room'
 
 function log(...rest) {
   console.log(`[worker]`, ...rest)
 }
 
-const store = new Corestore(Pear.config.storage + '/my-app')
-const db = Hyperdb.bee(store.get({ name: 'dzb' }), def)
+const supportPath = Pear.config.storage + '/my-app'
+const store = new Corestore(supportPath)
+const local = Hyperdb.rocks(supportPath + '/local-db', LocalDbDef)
 
 const worker = Pear.worker.pipe()
 const pipe = new FramedStream(worker)
@@ -30,21 +33,31 @@ worker.on('error', (err) => {
 })
 
 rpc.onInitialize(async () => {
-  await db.ready()
+  await local.ready()
 
-  const rooms = await db.find('@jam/rooms').toArray()
+  let rooms = await local.find('@local/rooms').toArray()
 
   return { rooms }
 })
 
-rpc.onCreateRoom(async ({ name }) => {
-  const id = 'room_' + nanoid()
-  const attrs = { id, name }
-  log(attrs)
-  await db.insert('@jam/rooms', attrs)
-  await db.flush()
-  const room = await db.get('@jam/rooms', { id })
-  return { room }
+rpc.onCreateRoom(async () => {
+  const encryptionKey = crypto.randomBytes(32)
+  const room = new Room(store, { key: null, encryptionKey })
+  await room.ready()
+
+  console.log(room)
+
+  const attrs = {
+    key: b4a.toString(room.key, 'hex'),
+    encryptionKey: encryptionKey.toString('hex'),
+    createdAt: Date.now(),
+    isCreator: true
+  }
+
+  await local.insert('@local/rooms', attrs)
+  await local.flush()
+
+  return { room: attrs }
 })
 
 log('Running')

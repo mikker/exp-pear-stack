@@ -17,14 +17,14 @@ export function useStore(cb) {
 export function goToRoom(room) {
   store.setState((state) => ({
     ...state,
-    currentRoom: room?.id
+    currentRoom: room?.key
   }))
 }
 
 rpc.initialize().then(({ rooms }) => {
   store.setState((state) => ({
     ...state,
-    currentRoom: state.currentRoom?.id || rooms[0]?.id,
+    currentRoom: state.currentRoom?.key || rooms[0]?.key,
     rooms
   }))
 })
