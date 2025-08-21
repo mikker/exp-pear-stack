@@ -4,29 +4,39 @@ import Hyperswarm from 'hyperswarm'
 import Autobase from 'autobase'
 import HyperDB from 'hyperdb'
 import BlindPairing from 'blind-pairing'
-import definition from '../spec/db'
+import DbSchema from '../spec/db'
 import { Router, encode } from '../spec/dispatch'
-//
+
 export default class Room extends ReadyResource {
-  constructor(store, opts = {}) {
+  constructor(store, key, opts = {}) {
     super()
 
-    const swarm = (() => {
-      const swarm = new Hyperswarm({})
-      swarm.on('connection', (conn) => store.replicate(conn))
-      return swarm
-    })()
+    this.router = new Router()
+    this.store = store
+    this.encryptionKey = opts.encryptionKey || null
+    this.bootstrap = opts.bootstrap || null
 
-    const key = opts.key
-    const encryptionKey = opts.encryptionKey
-    const isCreator = opts.isCreator || false
+    this.router.add('@jam/add-event', async (data, context) => {
+      const last = await context.view.findOne('@jam/events', { reverse: true })
+      const index = last ? last.index + 1 : 0
 
-    const base = new Autobase(store, isCreator ? null : key, {
+      await context.view.insert('@jam/events', {
+        key: context.writer,
+        seq: context.seq,
+        index,
+        type: 0,
+        time: data.time,
+        text: data.text
+      })
+
+      await context.view.flush()
+    })
+
+    this.base = new Autobase(this.store, key, {
       encrypt: true,
-      encryptionKey,
-      bootstrap: isCreator ? null : key,
+      encryptionKey: this.encryptionKey,
       open(store) {
-        return HyperDB.bee(store.get('view'), definition, {
+        return HyperDB.bee(store.get('view'), DbSchema, {
           extension: false,
           autoUpdate: true
         })
@@ -34,123 +44,79 @@ export default class Room extends ReadyResource {
       apply: this._apply.bind(this)
     })
 
-    const router = new Router()
-
-    router.add('@jam/add-message', async (data, context) => {
-      const last = await context.view.findOne('@jam/events', { reverse: true })
-      const index = last ? (last.index || 0) + 1 : 0
-
-      console.log('Last event:', last)
-      console.log('Next index:', index)
-
-      await context.view.insert('@jam/events', {
-        key: 'temp-writer',
-        seq: 1,
-        index: index,
-        type: 0,
-        time: data.message.time || Date.now(),
-        message: data.message
-      })
+    this.base.on('update', () => {
+      this.emit('update')
     })
 
-    const pairing = new BlindPairing(swarm)
-
-    this.store = store
-    this.swarm = swarm
-    this.base = base
-    this.router = router
-    this.pairing = pairing
-    this.isCreator = isCreator
-    this.eventSubscribers = []
-
     this.ready()
+  }
+
+  async _open() {
+    await this.base.ready()
+
+    this.swarm = new Hyperswarm({
+      keyPair: await this.store.createKeyPair('hyperswarm'),
+      bootstrap: this.bootstrap
+    })
+
+    this.swarm.on('connection', (conn) => this.store.replicate(conn))
+
+    this.pairing = new BlindPairing(this.swarm)
+
+    // this.member = this.pairing.addMember({
+    //   discoveryKey: this.base.discoveryKey,
+    //   onadd: async (candidate) => {
+    //     console.log('onadd', candidate)
+    //     // const id = candidate.inviteId
+    //     // const inv
+    //   }
+    // })
+
+    this.swarm.join(this.base.discoveryKey)
+  }
+
+  async _close() {
+    await this.pairing.close()
+    await this.swarm.destroy()
+    await this.base.close()
+  }
+
+  async _apply(nodes, view, base) {
+    for (const node of nodes) {
+      await this.router.dispatch(node.value, {
+        writer: node.from.key,
+        seq: node.length - 1,
+        view,
+        base
+      })
+    }
+    await view.flush()
   }
 
   get key() {
     return this.base.key
   }
 
-  async sendMessage({ text }) {
-    const message = { text, time: Date.now() }
-
-    const node = encode('@jam/add-message', { message })
-
-    await this.base.ready()
-    await this.base.append(node)
-    console.log('1')
-  }
-
-  async _open() {
+  async addEvent({ ...attrs }) {
     await this.base.ready()
 
-    // For existing rooms, add ourselves as a writer by appending a writer addition
-    if (!this.isCreator) {
-      await this.base.append({ addWriter: this.base.local.key })
+    const event = {
+      time: Date.now(),
+      ...attrs
     }
 
-    // Listen for updates and notify subscribers
-    this.base.on('update', () => {
-      this.notifyEventSubscribers()
-    })
+    await this.base.append(encode('@jam/add-event', event))
 
-    this.swarm.join(this.base.discoveryKey)
+    return { event }
   }
 
-  addEventSubscriber(stream) {
-    this.eventSubscribers.push(stream)
-
-    // Clean up when stream closes
-    stream.on('close', () => {
-      const index = this.eventSubscribers.indexOf(stream)
-      if (index > -1) {
-        this.eventSubscribers.splice(index, 1)
-      }
-    })
-  }
-
-  async getEvents(limit = 50) {
+  async fetchEvents({ limit = 50 }) {
     await this.base.ready()
 
     const events = await this.base.view
-      .find('@jam/events', {
-        reverse: true,
-        limit
-      })
+      .find('@jam/events', { reverse: true, limit })
       .toArray()
 
-    // Return in chronological order (oldest first)
-    return events.reverse()
-  }
-
-  async notifyEventSubscribers() {
-    if (this.eventSubscribers.length === 0) return
-
-    const event = await this.base.view.findOne('@jam/events', {
-      reverse: true
-    })
-
-    if (event) {
-      this.eventSubscribers.forEach((stream) => {
-        stream.write({ event })
-      })
-    }
-  }
-
-  async _close() {
-    await this.pairing.close()
-    await this.base.close()
-    await this.swarm.close()
-    await this.store.close()
-  }
-
-  async _apply(nodes, view, host) {
-    for (const node of nodes) {
-      if (node.value.addWriter) {
-        await host.addWriter(node.value.addWriter, { indexer: true })
-        continue
-      }
-      await this.router.dispatch(node.value, { view, host })
-    }
-    await view.flush()
+    return events
   }
 }

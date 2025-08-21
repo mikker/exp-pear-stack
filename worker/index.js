@@ -23,6 +23,9 @@ let currentRoom = null
 
 async function teardown() {
   log('Teardown')
+  if (currentRoom) currentRoom.close()
+
+  await local.close()
   await store.close()
   await pipe.close()
   await worker.destroy()
@@ -39,20 +42,21 @@ rpc.onInitialize(async () => {
 
   let rooms = await local.find('@local/rooms').toArray()
 
-  let currentRoomData = null
-  if (rooms.length > 0) {
-    currentRoomData = await setCurrentRoom(rooms[0])
-  }
+  await setCurrentRoom(rooms[0])
 
-  return { currentRoom: currentRoomData, rooms }
+  return { currentRoom: rooms[0], rooms }
 })
 
 rpc.onCreateRoom(async () => {
-  const key = crypto.randomBytes(32)
   const encryptionKey = crypto.randomBytes(32)
 
+  const room = new Room(store.namespace(crypto.randomBytes(32)), null, {
+    encryptionKey
+  })
+  await room.ready()
+
   const attrs = {
-    key: b4a.toString(key, 'hex'),
+    key: b4a.toString(room.key, 'hex'),
     encryptionKey,
     createdAt: Date.now(),
     isCreator: true
@@ -63,79 +67,47 @@ rpc.onCreateRoom(async () => {
   await local.insert('@local/rooms', attrs)
   await local.flush()
 
+  await setCurrentRoom(attrs)
+
   return { room: attrs }
 })
 
 rpc.onGoToRoom(async ({ key }) => {
   const room = await local.get('@local/rooms', { key })
 
-  setCurrentRoom(room)
+  await setCurrentRoom(room)
 
   return { room }
 })
 
 rpc.onSendMessage(async ({ text }) => {
-  log({ text })
-  await currentRoom.sendMessage({ text })
+  return await currentRoom.addEvent({ text, type: 0 })
 })
 
-rpc.onSubscribeEvents(async (stream) => {
-  log('New events subscriber')
-  if (currentRoom) {
-    currentRoom.addEventSubscriber(stream)
-  }
-})
+// rpc.onSubscribeEvents(async (stream) => {
+//   if (currentRoom) {
+//     currentRoom.addEventSubscriber(stream)
+//   }
+// })
 
-rpc.onGetEvents(async ({ roomKey, limit = 50 }) => {
-  // Check if we have a current room and it matches the requested room
-  if (
-    !currentRoom ||
-    !currentRoom.key ||
-    currentRoom.key.toString('hex') !== roomKey
-  ) {
-    // If not, we need to temporarily load the room to get its events
-    const room = await local.get('@local/rooms', { key: roomKey })
-    if (!room) {
-      return { events: [] }
-    }
-
-    // Create a temporary room instance just for querying
-    const tempRoom = new Room(store.namespace(b4a.from(roomKey, 'hex')), {
-      key: roomKey,
-      encryptionKey: b4a.from(room.encryptionKey),
-      isCreator: room.isCreator
-    })
-
-    await tempRoom.ready()
-    const events = await tempRoom.getEvents(limit)
-    await tempRoom.close()
-
-    return { events }
-  }
-
-  // Use current room if it matches
-  const events = await currentRoom.getEvents(limit)
+rpc.onFetchEvents(async ({ limit }) => {
+  const events = await currentRoom.fetchEvents({ limit })
   return { events }
 })
 
-async function setCurrentRoom(roomData) {
-  const { key, encryptionKey, isCreator } = roomData
+async function setCurrentRoom(room) {
+  if (!room) return
+
+  await currentRoom?.close()
+
+  const { key, encryptionKey, isCreator } = room
   const byteKey = b4a.from(key, 'hex')
 
-  // Ensure encryptionKey is a Buffer for the Room constructor
-  const roomEncryptionKey = Buffer.isBuffer(encryptionKey)
-    ? encryptionKey
-    : b4a.from(encryptionKey)
-
-  currentRoom = new Room(store.namespace(byteKey), {
-    key,
-    encryptionKey: roomEncryptionKey,
-    isCreator
+  currentRoom = await new Room(store.namespace(byteKey), byteKey, {
+    encryptionKey
   })
-  await currentRoom.ready()
 
-  // Return the room data with proper Buffer for RPC encoding
-  return { ...roomData, encryptionKey: roomEncryptionKey }
+  await currentRoom.ready()
 }
 
 log('Running')

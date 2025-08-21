@@ -3,7 +3,7 @@ import { useStore } from './store'
 import TitleBarUI from './ui/TitleBar'
 import Button from './ui/Button'
 import { cn } from './utils'
-import { rpc } from './spawn-worker'
+import { rpc } from './worker'
 import { store, goToRoom } from './store'
 
 function App() {
@@ -18,13 +18,7 @@ function App() {
 
 function TitleBar({ ...props }) {
   async function handleCreateRoom() {
-    const { room } = await rpc.createRoom({ name: 'test' })
-
-    store.setState((state) => ({
-      ...state,
-      rooms: [room, ...state.rooms]
-    }))
-
+    const { room } = await rpc.createRoom({})
     await goToRoom(room.key)
   }
 
@@ -39,20 +33,22 @@ function TitleBar({ ...props }) {
 }
 
 function Sidebar({ className, ...props }) {
-  const { rooms, currentRoom } = useStore()
+  const {
+    rooms: { data: rooms },
+    currentRoom
+  } = useStore()
 
   return (
-    <div
-      className={cn('grid grid-cols-1 divide-y items-start', className)}
-      {...props}
-    >
+    <div className={cn('flex flex-col divide-y', className)} {...props}>
       {rooms.map((room) => (
         <button
           key={room.key}
-          onClick={() => goToRoom(room.key)}
+          onClick={async () => {
+            await goToRoom(room.key)
+          }}
           className={cn(
             'px-4 py-2 font-semibold truncate',
-            currentRoom?.key === room.key
+            currentRoom === room.key
               ? 'bg-primary text-primary-foreground'
               : 'hover:bg-muted '
           )}
@@ -65,7 +61,7 @@ function Sidebar({ className, ...props }) {
 }
 
 function CurrentRoom() {
-  const { currentRoom, events, eventsLoading } = useStore()
+  const { currentRoom } = useStore()
 
   if (!currentRoom) {
     return null
@@ -75,11 +71,11 @@ function CurrentRoom() {
     <div className='bg-muted p-5 flex flex-col h-full'>
       <div className='mb-4'>
         <h2>Current room:</h2>
-        <h1 className='text-xl font-black'>{currentRoom.key}</h1>
+        <h1 className='text-xl font-black'>{currentRoom}</h1>
       </div>
 
       <div className='flex-1 overflow-auto mb-4 bg-background rounded p-4'>
-        <EventsList events={events} loading={eventsLoading} />
+        <EventsList />
       </div>
 
       <MessageInput />
@@ -92,17 +88,8 @@ function MessageInput() {
   const [sending, setSending] = React.useState(false)
 
   async function sendMessage() {
-    if (!message.trim() || sending) return
-
-    setSending(true)
-    try {
-      await rpc.sendMessage({ text: message.trim() })
-      setMessage('')
-    } catch (err) {
-      console.error('Failed to send message:', err)
-    } finally {
-      setSending(false)
-    }
+    await rpc.sendMessage({ text: message })
+    setMessage('')
   }
 
   function handleKeyPress(e) {
@@ -130,61 +117,32 @@ function MessageInput() {
   )
 }
 
-function EventsList({ events, loading }) {
-  if (loading) {
-    return (
-      <div className='text-muted-foreground text-center py-8'>
-        Loading messages...
-      </div>
-    )
+function EventsList() {
+  const {
+    currentRoom,
+    events: { data: events }
+  } = useStore()
+
+  async function fetch() {
+    const { events } = await rpc.fetchEvents({})
+
+    store.setState((state) => ({
+      ...state,
+      events: { data: events, loading: false, error: null }
+    }))
   }
 
-  if (events.length === 0) {
-    return (
-      <div className='text-muted-foreground text-center py-8'>
-        No messages yet. Send one to get started!
-      </div>
-    )
-  }
+  React.useEffect(() => {
+    fetch()
+  }, [currentRoom])
 
   return (
-    <div className='space-y-3'>
-      {events.map((event, index) => (
-        <EventItem
-          key={`${event.key}-${event.seq}-${event.index}`}
-          event={event}
-        />
-      ))}
-    </div>
-  )
-}
-
-function EventItem({ event }) {
-  const formatTime = (timestamp) => {
-    return new Date(timestamp).toLocaleTimeString()
-  }
-
-  if (event.type === 0) {
-    // Message event
-    return (
-      <div className='border rounded p-3 bg-card'>
-        <div className='flex justify-between items-start mb-1'>
-          <span className='text-sm font-medium text-muted-foreground'>
-            {event.key.slice(0, 8)}...
-          </span>
-          <span className='text-xs text-muted-foreground'>
-            {formatTime(event.time)}
-          </span>
+    <div className='bg-green-200'>
+      {events.reverse().map((e) => (
+        <div key={e.seq}>
+          <time>{e.time}:</time> {e.text}
         </div>
-        <p className='text-sm'>{event.message?.text}</p>
-      </div>
-    )
-  }
-
-  // Other event types (join/leave) can be added here
-  return (
-    <div className='text-xs text-muted-foreground text-center py-1'>
-      System event (type: {event.type})
+      ))}
     </div>
   )
 }

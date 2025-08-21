@@ -1,12 +1,13 @@
 import { Store, useStore as useTanstackStore } from '@tanstack/react-store'
-import { rpc, subscribeToEvents } from './spawn-worker'
+import { rpc } from './worker'
 
-export const store = new Store({
+const initialState = {
   currentRoom: null,
-  rooms: [],
-  events: [],
-  eventsLoading: false
-})
+  rooms: { data: [], loading: false, error: null },
+  events: { data: [], loading: false, error: null }
+}
+
+export const store = new Store(initialState)
 
 store.subscribe(({ currentVal, prevVal }) => {
   console.groupCollapsed('State update')
@@ -22,38 +23,16 @@ export function useStore(cb) {
 rpc.initialize().then(({ currentRoom, rooms }) => {
   store.setState((state) => ({
     ...state,
-    currentRoom,
-    rooms
+    currentRoom: currentRoom?.key,
+    rooms: { data: rooms, loading: false, error: null }
   }))
-
-  // Subscribe to events after initialization
-  subscribeToEvents()
 })
 
-export function addEvent(event) {
-  store.setState((state) => ({
-    ...state,
-    events: [...state.events, event]
-  }))
-}
-
 export async function goToRoom(key) {
-  // Clear events immediately when switching rooms
   store.setState((state) => ({
     ...state,
-    events: [],
-    eventsLoading: true
+    currentRoom: key
   }))
 
-  const { room } = await rpc.goToRoom({ key })
-
-  // Fetch existing events for this room
-  const { events } = await rpc.getEvents({ roomKey: key, limit: 100 })
-
-  store.setState((state) => ({
-    ...state,
-    currentRoom: room,
-    events: events || [],
-    eventsLoading: false
-  }))
+  await rpc.goToRoom({ key })
 }

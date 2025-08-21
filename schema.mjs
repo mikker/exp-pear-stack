@@ -48,34 +48,17 @@ localNs.register({
 const jam = schema.namespace('jam')
 
 jam.register({
-  name: 'message',
-  compact: false,
-  fields: [
-    {
-      name: 'text',
-      type: 'string',
-      required: true
-    },
-    {
-      name: 'time',
-      type: 'int',
-      required: true
-    }
-  ]
-})
-
-jam.register({
   name: 'event',
   compact: false,
   fields: [
     {
       name: 'key',
-      type: 'string',
+      type: 'fixed32',
       required: true
     },
     {
       name: 'seq',
-      type: 'int',
+      type: 'uint',
       required: true
     },
     {
@@ -85,17 +68,17 @@ jam.register({
     },
     {
       name: 'type',
-      type: 'int',
+      type: 'uint',
       required: true
     },
     {
       name: 'time',
-      type: 'int',
+      type: 'uint',
       required: true
     },
     {
-      name: 'message',
-      type: '@jam/message',
+      name: 'text',
+      type: 'string',
       required: false
     }
   ]
@@ -104,12 +87,22 @@ jam.register({
 const dispatchNs = schema.namespace('dispatch')
 
 dispatchNs.register({
-  name: 'add-message',
+  name: 'add-event',
   fields: [
     {
-      name: 'message',
-      type: '@jam/message',
+      name: 'type',
+      type: 'uint',
       required: true
+    },
+    {
+      name: 'time',
+      type: 'uint',
+      required: true
+    },
+    {
+      name: 'text',
+      type: 'string',
+      required: false
     }
   ]
 })
@@ -184,16 +177,32 @@ rpcNs.register({
 })
 
 rpcNs.register({
-  name: 'subscribe-events-req',
-  fields: []
+  name: 'send-message-resp',
+  fields: [
+    {
+      name: 'text',
+      type: 'string'
+    }
+  ]
 })
 
 rpcNs.register({
-  name: 'subscribe-events-resp',
+  name: 'fetch-events-req',
   fields: [
     {
-      name: 'event',
-      type: '@jam/event'
+      name: 'limit',
+      type: 'uint'
+    }
+  ]
+})
+
+rpcNs.register({
+  name: 'fetch-events-resp',
+  fields: [
+    {
+      name: 'events',
+      type: '@jam/event',
+      array: true
     }
   ]
 })
@@ -201,11 +210,6 @@ rpcNs.register({
 rpcNs.register({
   name: 'get-events-req',
   fields: [
-    {
-      name: 'roomKey',
-      type: 'string',
-      required: true
-    },
     {
       name: 'limit',
       type: 'uint',
@@ -246,12 +250,6 @@ const hyperdb = HyperdbBuilder.from(SCHEMA_DIR, DB_DIR)
 const db = hyperdb.namespace('jam')
 
 db.collections.register({
-  name: 'message',
-  schema: '@jam/message',
-  key: []
-})
-
-db.collections.register({
   name: 'events',
   schema: '@jam/event',
   key: ['index']
@@ -266,8 +264,8 @@ const hyperdispatch = Hyperdispatch.from(SCHEMA_DIR, DISPATCH_DIR)
 const dispatch = hyperdispatch.namespace('jam')
 
 dispatch.register({
-  name: 'add-message',
-  requestType: '@dispatch/add-message'
+  name: 'add-event',
+  requestType: '@dispatch/add-event'
 })
 
 Hyperdispatch.toDisk(hyperdispatch)
@@ -293,14 +291,21 @@ rpc.register({
 
 rpc.register({
   name: 'send-message',
-  request: { name: '@rpc/send-message-req', send: true }
+  request: { name: '@rpc/send-message-req' },
+  response: { name: '@rpc/send-message-resp' }
 })
 
 rpc.register({
-  name: 'subscribe-events',
-  request: { name: '@rpc/subscribe-events-req' },
-  response: { name: '@rpc/subscribe-events-resp', stream: true }
+  name: 'fetch-events',
+  request: { name: '@rpc/fetch-events-req' },
+  response: { name: '@rpc/fetch-events-resp' }
 })
+
+// rpc.register({
+//   name: 'subscribe-events',
+//   request: { name: '@rpc/subscribe-events-req' },
+//   response: { name: '@rpc/subscribe-events-resp', stream: true }
+// })
 
 rpc.register({
   name: 'get-events',
